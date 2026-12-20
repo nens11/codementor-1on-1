@@ -1,0 +1,172 @@
+# CodeMentor 1-on-1
+
+A real-time **1-on-1 mentorship platform**. A mentor schedules a session, shares a link, and the mentor and student then work together in a shared code editor with live chat and video, starting exactly at the scheduled time.
+
+> **Live demo:** _add your deployed URL here_
+> **Demo video:** _add your video link here_
+
+## Features
+
+- **Roles:** Mentor (Admin) and Student (User) accounts, with email + password or Google sign-in.
+- **Scheduling:** the mentor picks a date and time. The session can only be started at or after that time (enforced on the server, not just in the UI).
+- **Waiting room:** before the scheduled time, both people see a waiting room. Editor, chat and video stay locked until the mentor starts the session, and then open on both screens automatically.
+- **Shared code editor:** Monaco editor with real-time collaboration using **Yjs (CRDT)**, live cursors and presence, and 7 languages (JavaScript, TypeScript, Python, Java, C++, HTML, CSS).
+- **Video call:** 1-on-1 **WebRTC** video and audio with mic and camera controls.
+- **Session chat:** live chat with timestamps and system messages (joined, started, ended).
+- **Code snapshots:** save versions of the code and view them later. A final snapshot is saved when the session ends.
+- **Time-bound sessions:** a countdown shows the remaining time during a live session. Ended sessions become read-only.
+- **Local timezone:** times are stored in UTC and shown in each person's own device timezone.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
+| Code editor | Monaco Editor, Yjs, y-monaco |
+| Real-time | Yjs over WebSocket (`ws`), Socket.io (chat, presence, WebRTC signaling) |
+| Video | WebRTC (peer-to-peer) |
+| Backend | Node.js, Express |
+| Database | PostgreSQL with Drizzle ORM |
+| Auth | scrypt password hashing, signed session tokens, optional Google sign-in via Firebase |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React UI]
+    ED[Monaco Editor]
+    YC[Yjs client]
+    RTC[WebRTC video]
+  end
+  subgraph Server[Node.js + Express]
+    API[REST API]
+    SIO[Socket.io: chat, presence, signaling]
+    YS[Yjs WebSocket server]
+  end
+  DB[(PostgreSQL)]
+
+  UI --> API
+  UI <--> SIO
+  ED --- YC
+  YC <--> YS
+  RTC <-. signaling .-> SIO
+  RTC <-. peer to peer .-> RTC
+  API --> DB
+  SIO --> DB
+  YS --> DB
+```
+
+The editor uses three layers: **Monaco** (UI) → **Yjs** (CRDT sync, so simultaneous edits merge without conflicts) → **WebSocket** (transport). Chat, presence and WebRTC signaling go through Socket.io. Every socket and editor connection is checked against the session: only its mentor and student can connect, and only while the session is live.
+
+## Database
+
+```mermaid
+erDiagram
+  users ||--o| profiles : has
+  users ||--o{ sessions : "mentors"
+  users ||--o{ sessions : "attends"
+  sessions ||--o{ messages : contains
+  sessions ||--o{ code_snapshots : has
+  users ||--o{ messages : sends
+  users ||--o{ code_snapshots : saves
+
+  users { int id PK
+    text uid
+    text email
+    text password_hash
+    timestamptz created_at }
+  profiles { int id PK
+    int user_id FK
+    text display_name
+    text role
+    text avatar_url }
+  sessions { text id PK
+    text title
+    text language
+    text status
+    int duration_minutes
+    int mentor_id FK
+    int student_id FK
+    text code_content
+    timestamptz scheduled_at
+    timestamptz started_at
+    timestamptz ended_at }
+  messages { int id PK
+    text session_id FK
+    int sender_id FK
+    text content
+    bool is_system }
+  code_snapshots { int id PK
+    text session_id FK
+    int saved_by_id FK
+    text language
+    text code }
+```
+
+Session status flows `scheduled` → `active` → `ended`.
+
+## Getting started
+
+**Requirements:** Node.js 20 or newer, PostgreSQL 14 or newer.
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create a PostgreSQL database (for example "codementor")
+
+# 3. Create your environment file
+cp .env.example .env        # on Windows: copy .env.example .env
+# then open .env and fill in the values
+
+# 4. Create the tables
+npx drizzle-kit push --config src/db/drizzle.config.ts
+
+# 5. Start the app
+npm run dev
+```
+
+Open http://localhost:3000. To try it, open two different browser tabs (or one normal and one incognito window): log in as a Mentor in one and as a Student in the other.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `AUTH_TOKEN_SECRET` | Long random string used to sign login tokens (required in production) |
+| `APP_URL` | Public URL of the app |
+| `SQL_HOST`, `SQL_PORT`, `SQL_DB_NAME` | Database connection |
+| `SQL_USER`, `SQL_PASSWORD` | Credentials the app uses |
+| `SQL_ADMIN_USER`, `SQL_ADMIN_PASSWORD` | Credentials used by `drizzle-kit` to create tables |
+| `DATABASE_URL` | Alternative to the `SQL_*` values (used by most hosting providers) |
+| `SQL_SSL` | Set to `true` when the database requires SSL |
+
+Never commit your real `.env` file.
+
+## Project structure
+
+```
+server.ts                 Express, Socket.io and REST API
+src/
+  App.tsx                 App shell and routing
+  components/             Dashboard, SessionRoom, editor, video, chat
+  db/                     Drizzle schema and queries
+  realtime/yjs-server.ts  Collaborative editing server
+  lib/                    Auth tokens and client helpers
+  middleware/             Auth middleware
+```
+
+## Deployment
+
+The app is a single Node.js server (HTTP + WebSockets), so it needs a host that keeps a server running, such as Railway or Render. Serverless-only hosts do not support the WebSocket connections it uses.
+
+1. Create a PostgreSQL database on the host and copy its connection URL.
+2. Set environment variables: `DATABASE_URL`, `SQL_SSL=true`, `AUTH_TOKEN_SECRET`, `APP_URL`.
+3. Build command: `npm install && npm run build`. Start command: `npm start`.
+4. Create the tables once by running `npx drizzle-kit push --config src/db/drizzle.config.ts` with `DATABASE_URL` pointing at the hosted database.
+
+## Known limitations
+
+- Video uses a public STUN server only. On very strict networks a TURN server is needed for the call to connect.
+- Running code, screen sharing and session recording are not implemented.
+- Sessions are strictly 1-on-1 (one mentor, one student).

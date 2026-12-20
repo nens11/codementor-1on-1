@@ -1,0 +1,9 @@
+
+{
+  "name": "CodeMentor 1-on-1",
+  "description": "A one-to-one coding mentorship platform with collaborative code editing, real-time communication and video sessions.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
