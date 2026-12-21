@@ -657,6 +657,32 @@ app.post('/api/sessions/:id/snapshots', requireAuth, async (req: AuthRequest, re
   }
 });
 
+// ---- Auto-end sessions when their duration is over ----
+import { eq } from 'drizzle-orm';
+import { db } from './src/db/index.ts';
+import { sessions } from './src/db/schema.ts';
+
+async function endExpiredSessions() {
+  try {
+    const active = await db.select().from(sessions).where(eq(sessions.status, 'active'));
+    for (const s of active) {
+      if (!s.startedAt || Date.now() < s.startedAt.getTime() + s.durationMinutes * 60 * 1000) continue;
+      const mentor = await getUserProfileById(s.mentorId);
+      const name = mentor?.displayName ?? 'Mentor';
+      const result = await updateSessionLifecycle(s.id, s.mentorId, name, 'end', getLiveRoomCode(s.id) ?? undefined);
+      if (result.status !== 'ok') continue;
+      closeYjsRoomAsEnded(s.id);
+      io.to(s.id).emit('chat:message', result.systemMessage);
+      io.to(s.id).emit('session:updated', result.detail);
+      io.to(s.id).emit('webrtc:peer-left', { peerName: name });
+    }
+  } catch (error) {
+    console.error('Auto-end check failed:', error);
+  }
+}
+
+setInterval(endExpiredSessions, 5000);
+
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     process.env.DISABLE_HMR = 'true';
