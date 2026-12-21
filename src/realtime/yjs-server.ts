@@ -28,6 +28,8 @@ interface YjsRoom {
 }
 
 const rooms = new Map<string, YjsRoom>();
+// Rooms still loading from the database, so two users never create two rooms
+const pendingRooms = new Map<string, Promise<YjsRoom>>();
 
 function sendBytes(ws: WebSocket, bytes: Uint8Array) {
   if (ws.readyState === WebSocket.OPEN) {
@@ -69,7 +71,16 @@ export function closeYjsRoomAsEnded(sessionId: string): void {
   rooms.delete(sessionId);
 }
 
-async function getOrCreateRoom(sessionId: string): Promise<YjsRoom> {
+function getOrCreateRoom(sessionId: string): Promise<YjsRoom> {
+  let pending = pendingRooms.get(sessionId);
+  if (!pending) {
+    pending = loadRoom(sessionId).finally(() => pendingRooms.delete(sessionId));
+    pendingRooms.set(sessionId, pending);
+  }
+  return pending;
+}
+
+async function loadRoom(sessionId: string): Promise<YjsRoom> {
   const existing = rooms.get(sessionId);
   if (existing) {
     if (existing.cleanupTimer) {
@@ -186,9 +197,8 @@ function closeConnection(room: YjsRoom, ws: WebSocket) {
 export function attachYjsWebSocketServer(httpServer: HttpServer) {
   const wss = new WebSocketServer({ noServer: true });
 
-  wss.on('connection', async (ws: WebSocket, _req: IncomingMessage, sessionId: string) => {
+  wss.on('connection', (ws: WebSocket, _req: IncomingMessage, room: YjsRoom) => {
     try {
-      const room = await getOrCreateRoom(sessionId);
       room.conns.set(ws, new Set());
 
       // Send Sync Step 1
@@ -305,8 +315,11 @@ export function attachYjsWebSocketServer(httpServer: HttpServer) {
         return;
       }
 
+      // Load the room before upgrading, so no early message is lost
+      const room = await getOrCreateRoom(sessionId);
+
       wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit('connection', ws, req, sessionId);
+        wss.emit('connection', ws, req, room);
       });
     } catch (err) {
       console.error('Yjs WebSocket upgrade auth failed:', err);
