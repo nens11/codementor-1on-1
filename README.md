@@ -3,7 +3,7 @@
 A real-time **1-on-1 mentorship platform**. A mentor schedules a session, shares a link, and the mentor and student then work together in a shared code editor with live chat and video, starting exactly at the scheduled time.
 
 > **Live demo:** https://codementor-1on-1.onrender.com (free hosting: the first load can take about a minute while the server wakes up)
-> **Demo video:** _add your video link here_
+> **Demo video:** https://drive.google.com/file/d/1Z-BdHoPCtFUklDL9jf0av6Oug4N1wdW5/view?usp=sharing
 
 ## Features
 
