@@ -57,7 +57,7 @@ flowchart LR
   YS --> DB
 ```
 
-The editor uses three layers: **Monaco** (UI) → **Yjs** (CRDT sync, so simultaneous edits merge without conflicts) → **WebSocket** (transport). Chat, presence and WebRTC signaling go through Socket.io. Every socket and editor connection is checked against the session: only its mentor and student can connect, and only while the session is live.
+The editor uses three layers: **Monaco** (UI) → **Yjs** (CRDT sync, so simultaneous edits merge without conflicts) → **WebSocket** (transport). Chat, presence and WebRTC signaling go through Socket.io. Every socket and editor connection is checked against the session: only its mentor and student can connect, and the editor and chat only open while the session is live.
 
 ## Database
 
@@ -108,7 +108,7 @@ Session status flows `scheduled` → `active` → `ended`.
 
 ## Getting started
 
-**Requirements:** Node.js 20 or newer, PostgreSQL 14 or newer.
+**Requirements:** Node.js 22 (or 20.19+), PostgreSQL 14 or newer.
 
 ```bash
 # 1. Install dependencies
@@ -158,15 +158,20 @@ src/
 
 ## Deployment
 
-The app is a single Node.js server (HTTP + WebSockets), so it needs a host that keeps a server running, such as Railway or Render. Serverless-only hosts do not support the WebSocket connections it uses.
+The app is a single Node.js server (HTTP + WebSockets), so it needs a host that keeps a server running, such as Render or Railway. Serverless-only hosts do not support the WebSocket connections it uses.
 
-1. Create a PostgreSQL database on the host and copy its connection URL.
-2. Set environment variables: `DATABASE_URL`, `SQL_SSL=true`, `AUTH_TOKEN_SECRET`, `APP_URL`.
-3. Build command: `npm install && npm run build`. Start command: `npm start`.
-4. Create the tables once by running `npx drizzle-kit push --config src/db/drizzle.config.ts` with `DATABASE_URL` pointing at the hosted database.
+1. Create a PostgreSQL database on the host.
+2. Create the tables once from your computer, using the database's external URL (add `?sslmode=require` at the end):
+   `DATABASE_URL="<external url>" npx drizzle-kit push --config src/db/drizzle.config.ts`
+3. Create a web service from this repository:
+   - Build command: `npm install --include=dev && npm run build`
+   - Start command: `npm start`
+4. Set environment variables: `DATABASE_URL` (the database's internal URL), `SQL_SSL=true`, `AUTH_TOKEN_SECRET`, `NODE_VERSION=22`, `APP_URL`.
+5. For Google sign-in, add your domain under Firebase Authentication, Settings, Authorized domains.
 
 ## Known limitations
 
 - Video uses a public STUN server only. On very strict networks a TURN server is needed for the call to connect.
 - Running code, screen sharing and session recording are not implemented.
 - Sessions are strictly 1-on-1 (one mentor, one student).
+- The live demo runs on free hosting: the server sleeps when idle (first load is slow) and the free database expires after 30 days.
