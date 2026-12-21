@@ -36,6 +36,9 @@ import {
   getLiveRoomCode,
 } from './src/realtime/yjs-server.ts';
 import type { ParticipantPresence, UserRole } from './src/types.ts';
+import { eq } from 'drizzle-orm';
+import { db } from './src/db/index.ts';
+import { sessions } from './src/db/schema.ts';
 
 interface SocketUserData {
   userId: number;
@@ -658,9 +661,6 @@ app.post('/api/sessions/:id/snapshots', requireAuth, async (req: AuthRequest, re
 });
 
 // ---- Auto-end sessions when their duration is over ----
-import { eq } from 'drizzle-orm';
-import { db } from './src/db/index.ts';
-import { sessions } from './src/db/schema.ts';
 
 async function endExpiredSessions() {
   try {

@@ -14,7 +14,7 @@ A real-time **1-on-1 mentorship platform**. A mentor schedules a session, shares
 - **Video call:** 1-on-1 **WebRTC** video and audio with mic and camera controls.
 - **Session chat:** live chat with timestamps and system messages (joined, started, ended).
 - **Code snapshots:** save versions of the code and view them later. A final snapshot is saved when the session ends.
-- **Time-bound sessions:** a countdown shows the remaining time during a live session. Ended sessions become read-only.
+- **Time-bound sessions:** a countdown shows the remaining time during a live session. When the time is over, the server ends the session automatically and saves a final snapshot. Ended sessions become read-only.
 - **Local timezone:** times are stored in UTC and shown in each person's own device timezone.
 
 ## Tech stack
