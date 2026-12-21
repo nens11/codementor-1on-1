@@ -175,3 +175,13 @@ The app is a single Node.js server (HTTP + WebSockets), so it needs a host that 
 - Running code, screen sharing and session recording are not implemented.
 - Sessions are strictly 1-on-1 (one mentor, one student).
 - The live demo runs on free hosting: the server sleeps when idle (first load is slow) and the free database expires after 30 days.
+
+
+## Screenshots
+
+![Login](docs/screenshots/1-login.png)
+![Waiting room](docs/screenshots/2-waiting-room.png)
+![Workspace](docs/screenshots/3-workspace.png)
+![Video call](docs/screenshots/4-video-call.png)
+![Snapshots and chat](docs/screenshots/5-snapshots-chat.png)
+![Session ended](docs/screenshots/6-session-ended.png)
