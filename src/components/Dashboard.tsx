@@ -136,6 +136,22 @@ export function Dashboard({
 
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    // A full invite link from another site (for example the live site while this is localhost):
+    // open it on its own site, because each site has its own database.
+    try {
+      const pasted = new URL(joinInput.trim());
+      if (
+        /^\/session\/[a-zA-Z0-9_-]+\/?$/.test(pasted.pathname) &&
+        pasted.origin !== window.location.origin
+      ) {
+        window.location.assign(pasted.toString());
+        return;
+      }
+    } catch {
+      // Not a full link: treat it as a room ID below.
+    }
+
     const id = extractSessionId(joinInput);
     if (!id || !/^[a-zA-Z0-9_-]{4,64}$/.test(id)) {
       setJoinError('Enter a valid session link or room ID.');
